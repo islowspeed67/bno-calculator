@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BNO Visa Settlement & Citizenship Calculator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Colors from your original files */
+            --primary: #2563eb;       /* Settlement Blue */
+            --primary-hover: #1d4ed8;
+            --cit-primary: #7c3aed;   /* Citizenship Purple */
+            --danger: #dc2626;
+            --success: #16a34a;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text-main: #334155;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --remarks: #eed202;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+
+        /* --- Header & Tabs --- */
+        header { text-align: center; margin-bottom: 20px; }
+        h1 { margin-bottom: 5px; color: #0f172a; }
+        p.subtitle { color: var(--text-muted); margin-top: 0; }
+
+        .tab-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 25px;
+            gap: 10px;
+        }
+
+        .tab-btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        .tab-btn.active.settle { background-color: var(--primary); color: white; }
+        .tab-btn.active.citizen { background-color: var(--cit-primary); color: white; }
+
+        .view-section { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Common Card & Grid Styles --- */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        h3 { margin-top: 0; color: #1e293b; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+
+        /* Inputs & Buttons */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 5px; }
+        input[type="date"] {
+            width: 100%; padding: 10px; border: 1px solid #cbd5e1;
+            border-radius: 6px; box-sizing: border-box; font-family: inherit;
+        }
+
+        button { cursor: pointer; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; transition: all 0.2s; }
+        
+        .btn-add { background-color: var(--primary); color: white; width: 100%; }
+        .btn-add:hover { background-color: var(--primary-hover); }
+        .btn-add-cit { background-color: var(--cit-primary); color: white; width: 100%; }
+        .btn-add-cit:hover { opacity: 0.9; }
+
+        .btn-del { background-color: #fee2e2; color: var(--danger); padding: 4px 10px; font-size: 0.8rem; }
+        .btn-del:hover { background-color: #fecaca; }
+
+        .btn-clear { background-color: #94a3b8; color: white; font-size: 0.85rem; padding: 8px 15px; margin-top: 10px; display: block; width: 100%; }
+        .btn-clear:hover { background-color: #ef4444; }
+
+        .btn-check { background-color: #475569; color: white; white-space: nowrap; padding: 10px 15px; }
+        .btn-check:hover { background-color: #334155; }
+
+        /* Tables */
+        .table-wrapper { max-height: 250px; overflow-y: auto; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid var(--border); padding: 8px 5px; position: sticky; top: 0; background: white; }
+        td { padding: 8px 5px; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9; }
+
+        /* Status Boxes */
+        .status-box { text-align: center; padding: 15px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--border); }
+        .status-number { font-size: 2rem; font-weight: 700; display: block; line-height: 1.2; }
+        .status-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .safe { color: var(--success); } .danger { color: var(--danger); } .pass { color: var(--success); } .fail { color: var(--danger); }
+
+        /* Specific Styles for Citizenship Dashboard */
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .stat-sub { font-size: 0.8rem; color: #94a3b8; }
+        .progress-bar { height: 10px; background: #e2e8f0; border-radius: 5px; margin-top: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; transition: width 0.5s ease; }
+        .date-setter { background: #e0e7ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #c7d2fe; }
+
+        /* Specific Styles for Settlement Manual Check */
+        .manual-check-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 15px; margin-bottom: 20px; }
+        
+        /* Breakdown Panel */
+        #breakdownPanel { display: none; border-left: 5px solid var(--primary); background: #f8fafc; animation: fadeIn 0.3s ease-in-out; }
+        .breakdown-header { font-size: 1.1rem; font-weight: 700; color: #1e293b; margin-bottom: 15px; }
+        .window-info { background: white; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; font-size: 0.9rem; margin-bottom: 15px; }
+        .calc-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+        .calc-total { font-weight: 700; font-size: 1rem; border-top: 2px solid #cbd5e1; margin-top: 5px; padding-top: 10px; border-bottom: none; }
+        .tag { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; margin-left: 5px; vertical-align: middle; }
+        .tag-partial { background: #fef3c7; color: #b45309; }
+
+        /* External Link Button Style */
+        .btn-gov {
+            display: inline-block; background-color: #f1f5f9; color: #0f172a;
+            border: 1px solid #cbd5e1; padding: 8px 15px; border-radius: 6px;
+            text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-top: 10px;
+        }
+        .btn-gov:hover { background-color: #e2e8f0; border-color: #94a3b8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>BNO Visa Settlement & Citizenship Calculator</h1>
+        <p class="subtitle">Switch between tabs below to manage your visa requirements</p>
+    </header>
+
+    <div class="tab-container">
+        <button class="tab-btn active settle" onclick="switchTab('settlement')">Settlement (5 Years)</button>
+        <button class="tab-btn citizen" onclick="switchTab('citizenship')">Citizenship (+1 Year)</button>
+    </div>
+
+    <header>
+        <p style="font-size: 1rem; color: #000000; margin-top: 10px;">
+           * Subject to the decision of the UK Home Office.
+    </header>
+
+    <div id="view-settlement" class="view-section active">
+        <div class="card" style="text-align:center;">       
+             <p style="margin:0;">
+                <a href="https://www.gov.uk/british-national-overseas-bno-visa/settle-in-the-uk" target="_blank" class="btn-gov">
+                    Official Settlement Rules (GOV.UK)
+                </a>
+             </p>
+             <p style="font-size: 0.8rem; color: #000000; margin-top: 10px;">
+                * Please notice that from the day your visa granted to the day you landed is calculated as a trip as well. For example, your visa was granted on 01/01/2021 and you landed on 01/03/2021, the dates in between will also being counted as 'travel'.
+             </p>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>1. Add a Trip</h3>
+                <div class="input-group">
+                    <label>Date Departed UK</label>
+                    <input type="date" id="s_dateOut">
+                </div>
+                <div class="input-group">
+                    <label>Date Returned to UK</label>
+                    <input type="date" id="s_dateIn">
+                </div>
+                <button class="btn-add" onclick="addTrip('settle')">Add Trip</button>
+                <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 10px;">
+                    * Travel days (departure/arrival) are counted as days IN the UK.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>2. Your Trips</h3>
+                <div class="table-wrapper">
+                    <table id="s_tripTable">
+                        <thead>
+                            <tr>
+                                <th>Depart</th>
+                                <th>Return</th>
+                                <th>Days</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="s_tripBody"></tbody>
+                    </table>
+                </div>
+                <button class="btn-clear" onclick="wipeData()">Reset / Clear All Data</button>
+            </div>
+        </div>
+        <div class="card" style="border-top: 5px solid var(--remarks); text-align:left;">
+            <h3>Remarks</h3>
+             <p style="font-size: 1rem; color: #000000; margin-top: 0px;">
+                  Based on UK Home Office information, less than 24 hours are not counted as a whole day. Assume we don't leave and entry at 0:00, so do not count the first day and last day.
+             </p>
+        </div>
+
+        <div class="card">
+            <h3>3. Analysis & Graph (Rolling 180 Days)</h3>
+            <div class="grid" style="margin-bottom: 20px;">
+                <div class="status-box">
+                    <span class="status-label">Peak Rolling Absence</span>
+                    <span id="s_maxDays" class="status-number safe">0</span>
+                </div>
+                <div class="status-box">
+                    <span class="status-label">Current Status</span>
+                    <span id="s_statusText" style="display:block; font-weight:bold; margin-top:10px; color: var(--success);">Safe</span>
+                </div>
+            </div>
+
+            <div class="manual-check-box">
+                <label style="color: #1e40af; margin-bottom: 8px;">🔍 Check a specific date manually:</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="date" id="s_manualDateInput" style="flex: 1; border-color: #93c5fd;">
+                    <button class="btn-check" onclick="checkManualDate()">Explain Date</button>
+                </div>
+            </div>
+
+            <p style="font-size: 0.85rem; color: #64748b; text-align: center; margin-bottom: 5px;">
+                👇 <strong>Click on the blue line</strong> to see the math for that day.
+            </p>
+            <div style="height: 350px;">
+                <canvas id="s_absenceChart"></canvas>
+            </div>
+        </div>
+
+        <div id="breakdownPanel" class="card">
+            <div class="breakdown-header">🧮 Calculation Breakdown</div>
+            <div id="breakdownContent"></div>
+        </div>
+
+        <div class="card" style="border-top: 5px solid var(--remarks); text-align:left;">
+            <h3>4. Important Notice</h3>
+             <p style="font-size: 1rem; color: #000000; margin-top: 0px;">
+                   This calculation is for reference only and does not constitute legal advice. Results may differ from UK Home Office Decisions. Please consult a professional immigration adviser.
+             </p>
+        </div>
+        <div class="card" style="border-top: 4px solid #334155; margin-top: 30px;">
+            <h3>Backup & Restore</h3>
+            <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 15px;">
+                Save your trip data to a file so you can transfer it to another device.
+            </p>
+    
+            <button onclick="exportData()" style="background-color: #0f172a; color: white; width: 100%; margin-bottom: 10px;">
+                Download Backup File
+            </button>
+    
+            <button onclick="document.getElementById('backupFile').click()" style="background-color: #64748b; color: white; width: 100%;">
+                Restore Data from File
+            </button>
+            <input type="file" id="backupFile" accept=".json" style="display: none;" onchange="importData(this)">                                                                        
+        </div>
+    </div>
+
+
+    <div id="view-citizenship" class="view-section">
+        <div class="card" style="border-top: 5px solid var(--cit-primary); text-align:center;">
+            <p style="margin:10px;">
+                <a href="https://www.gov.uk/british-national-overseas-bno-visa/becoming-a-british-citizen" target="_blank" class="btn-gov">
+                    Official Citizenship Rules (GOV.UK)
+                </a>
+            </p>
+            <p style="font-size: 0.85rem; color: #64748b; text-align: center; margin-bottom: 5px;">
+                You have to live at least 365 days after settlement granted.
+            </p>
+        </div>
+
+
+        <div class="date-setter">
+            <label for="c_appDate" style="color: #4338ca;">📅 Planned Citizenship Application Date</label>
+            <input type="date" id="c_appDate" onchange="calculateAll()" style="border-color: #818cf8;">
+            <p style="font-size: 0.8rem; color: #6366f1; text-align: left; margin-top: 10px;">
+                The calculator looks back 5 years from this date. For instance, if your application date is 01/01/2026, the calendar will look back to 01/01/2021.
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>Eligibility Status</h3>
+            <div class="dashboard">
+                <div class="stat-box">
+                    <span class="stat-label">5-Year Total Absence</span>
+                    <span id="c_totalDays" class="stat-number">0</span>
+                    <span class="stat-sub">Limit: 450 Days</span>
+                    <div class="progress-bar">
+                        <div id="c_bar450" class="progress-fill" style="width: 0%; background: var(--success);"></div>
+                    </div>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Final Year Absence</span>
+                    <span id="c_recentDays" class="stat-number">0</span>
+                    <span class="stat-sub">Limit: 90 Days</span>
+                    <div class="progress-bar">
+                        <div id="c_bar90" class="progress-fill" style="width: 0%; background: var(--success);"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="c_verdict" style="text-align: center; font-weight: bold; font-size: 1.2rem; padding: 10px;"></div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>Add a Trip</h3>
+                <div class="input-group">
+                    <label>Date Departed UK</label>
+                    <input type="date" id="c_dateOut">
+                </div>
+                <div class="input-group">
+                    <label>Date Returned to UK</label>
+                    <input type="date" id="c_dateIn">
+                </div>
+                <button class="btn-add-cit" onclick="addTrip('citizen')">Add Trip</button>
+                <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 10px;">
+                    * Travel days (departure/arrival) are counted as days IN the UK.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>Trip History</h3>
+                <div class="table-wrapper">
+                    <table id="c_tripTable">
+                        <thead>
+                            <tr>
+                                <th>Depart</th>
+                                <th>Return</th>
+                                <th>Days</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="c_tripBody"></tbody>
+                    </table>
+                </div>
+                <button class="btn-clear" onclick="wipeData()">Reset / Clear All Data</button>
+                <p style="font-size: 0.8rem; color: #94a3b8; text-align: center; margin-top: 10px;">
+                    * Data is shared automatically with the Settlement tab.
+                </p>
+            </div>
+        </div>
+        <div class="card" style="border-top: 5px solid var(--remarks); text-align:left;">
+            <h3>Important Notice</h3>
+            <p style="font-size: 1rem; color: #000000; margin-top: 0px;">
+                This calculation is for reference only and does not constitute legal advice. Results may differ from UK Home Office Decisions.
+            </p>
+            <p style="font-size: 1rem; color: #000000; margin-top: 0px;">
+                <strong>Please consult a professional immigration adviser.</strong>
+            </p>
+        </div>
+        <div class="card" style="border-top: 4px solid #334155; margin-top: 30px;">
+            <h3>Backup & Restore</h3>
+            <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 15px;">
+                Save your trip data to a file so you can transfer it to another device.
+            </p>
+
+            <button onclick="exportData()" style="background-color: #0f172a; color: white; width: 100%; margin-bottom: 10px;">
+                Download Backup File
+            </button>
+
+            <button onclick="document.getElementById('backupFile').click()" style="background-color: #64748b; color: white; width: 100%;">
+                Restore Data from File
+            </button>
+            <input type="file" id="backupFile" accept=".json" style="display: none;" onchange="importData(this)">
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- SHARED STATE ---
+    const STORAGE_KEY = 'bno_trips';
+    let trips = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let chartInstance = null;
+
+    // --- INITIALIZATION ---
+    window.onload = function() {
+        // Set default citizenship application date to today
+        document.getElementById('c_appDate').valueAsDate = new Date();
+        
+        renderAllTables();
+        calculateAll();
+    };
+
+    function switchTab(tabName) {
+        // Update Buttons
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        if(tabName === 'settlement') document.querySelector('.settle').classList.add('active');
+        if(tabName === 'citizenship') document.querySelector('.citizen').classList.add('active');
+
+        // Update Views
+        document.querySelectorAll('.view-section').forEach(view => view.classList.remove('active'));
+        document.getElementById('view-' + tabName).classList.add('active');
+    }
+
+    // --- DATA MANAGEMENT ---
+    function addTrip(source) {
+        // Determine which inputs to read based on the tab
+        const idPrefix = source === 'settle' ? 's_' : 'c_';
+        const dOut = document.getElementById(idPrefix + 'dateOut').value;
+        const dIn = document.getElementById(idPrefix + 'dateIn').value;
+
+        if (!dOut || !dIn) return alert("Please select both dates.");
+        if (dIn <= dOut) return alert("Return date must be after departure date.");
+
+        trips.push({ start: dOut, end: dIn });
+        saveAndRender();
+        
+        // Reset Inputs
+        document.getElementById(idPrefix + 'dateOut').value = '';
+        document.getElementById(idPrefix + 'dateIn').value = '';
+    }
+
+    function deleteTrip(index) {
+        if(confirm("Delete this trip?")) {
+            trips.splice(index, 1);
+            saveAndRender();
+        }
+    }
+
+    function wipeData() {
+        if(confirm("Are you sure you want to delete all trips? This cannot be undone.")) {
+            trips = [];
+            localStorage.removeItem(STORAGE_KEY);
+            renderAllTables();
+            calculateAll();
+            document.getElementById('breakdownPanel').style.display = 'none';
+        }
+    }
+
+    function saveAndRender() {
+        trips.sort((a, b) => new Date(a.start) - new Date(b.start));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(trips));
+        renderAllTables();
+        calculateAll();
+        document.getElementById('breakdownPanel').style.display = 'none';
+    }
+
+    function renderAllTables() {
+        // Render Settlement Table
+        renderTableToId('s_tripBody');
+        // Render Citizenship Table
+        renderTableToId('c_tripBody');
+    }
+
+    function renderTableToId(tbodyId) {
+        const tbody = document.getElementById(tbodyId);
+        tbody.innerHTML = '';
+        
+        trips.forEach((trip, index) => {
+            const days = getDaysAbsent(trip.start, trip.end);
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${trip.start}</td>
+                <td>${trip.end}</td>
+                <td style="font-weight:bold;">${days}</td>
+                <td style="text-align:right;"><button class="btn-del" onclick="deleteTrip(${index})">X</button></td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    function getDaysAbsent(startStr, endStr) {
+        const start = new Date(startStr);
+        const end = new Date(endStr);
+        let days = Math.round((end - start) / (1000 * 60 * 60 * 24)) - 1;
+        return days < 0 ? 0 : days;
+    }
+
+    function calculateAll() {
+        calculateSettlement();
+        calculateCitizenship();
+    }
+
+    // --- SETTLEMENT LOGIC (Rolling 180) ---
+    function calculateSettlement() {
+        if (trips.length === 0) {
+            updateSettlementUI(0, [], []);
+            return;
+        }
+
+        const firstDate = new Date(trips[0].start);
+        const lastDate = new Date(trips[trips.length - 1].end);
+        
+        let scanStart = new Date(firstDate);
+        let scanEnd = new Date(lastDate);
+        scanEnd.setFullYear(scanEnd.getFullYear() + 1); 
+
+        const absentSet = new Set();
+        trips.forEach(trip => {
+            let curr = new Date(trip.start);
+            curr.setDate(curr.getDate() + 1);
+            const end = new Date(trip.end);
+            while (curr < end) {
+                absentSet.add(curr.toISOString().split('T')[0]);
+                curr.setDate(curr.getDate() + 1);
+            }
+        });
+
+        let labels = [];
+        let dataPoints = [];
+        let maxRolling = 0;
+        let iterator = new Date(scanStart);
+
+        while (iterator <= scanEnd) {
+            const dateStr = iterator.toISOString().split('T')[0];
+            let rollingCount = 0;
+            // Look back 365 days
+            for (let i = 0; i < 365; i++) {
+                let checkDay = new Date(iterator);
+                checkDay.setDate(checkDay.getDate() - i);
+                let checkStr = checkDay.toISOString().split('T')[0];
+                if (absentSet.has(checkStr)) rollingCount++;
+            }
+
+            if (rollingCount > maxRolling) maxRolling = rollingCount;
+
+            // Optimization for graph rendering
+            if (iterator.getDate() % 5 === 0 || rollingCount > 150) {
+                labels.push(dateStr);
+                dataPoints.push(rollingCount);
+            }
+            iterator.setDate(iterator.getDate() + 1);
+        }
+        updateSettlementUI(maxRolling, labels, dataPoints);
+    }
+
+    function updateSettlementUI(max, labels, data) {
+        const numEl = document.getElementById('s_maxDays');
+        const textEl = document.getElementById('s_statusText');
+        
+        numEl.innerText = max;
+        
+        if (max > 180) {
+            numEl.className = "status-number danger";
+            textEl.innerText = "WARNING: Limit Exceeded";
+            textEl.style.color = "var(--danger)";
+        } else if (max > 150) {
+            numEl.className = "status-number"; 
+            numEl.style.color = "#d97706";
+            textEl.innerText = "Caution: Approaching Limit";
+            textEl.style.color = "#d97706";
+        } else {
+            numEl.className = "status-number safe";
+            textEl.innerText = "Safe Zone";
+            textEl.style.color = "var(--success)";
+        }
+        renderSettlementChart(labels, data, max);
+    }
+
+    function renderSettlementChart(labels, data, max) {
+        const ctx = document.getElementById('s_absenceChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+
+        const isDanger = max > 180;
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Rolling 12-Month Absences',
+                    data: data,
+                    borderColor: isDanger ? '#dc2626' : '#2563eb',
+                    backgroundColor: isDanger ? 'rgba(220, 38, 38, 0.1)' : 'rgba(37, 99, 235, 0.1)',
+                    borderWidth: 2, pointRadius: 0, pointHoverRadius: 6, fill: true, tension: 0.1
+                },
+                {
+                    label: 'Limit (180)',
+                    data: Array(labels.length).fill(180),
+                    borderColor: '#ef4444', borderDash: [5, 5], pointRadius: 0, borderWidth: 1, fill: false
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: { tooltip: { callbacks: { title: (c) => `Date: ${c[0].label}`, label: (c) => `Rolling Sum: ${c.formattedValue} days` } } },
+                onClick: (e, activeEls) => {
+                    if (activeEls.length > 0) {
+                        const index = activeEls[0].index;
+                        const dateStr = chartInstance.data.labels[index];
+                        showBreakdown(dateStr);
+                    }
+                },
+                scales: { y: { beginAtZero: true, suggestedMax: 200 } }
+            }
+        });
+    }
+
+    // --- CITIZENSHIP LOGIC (450 Total / 90 Recent) ---
+    function calculateCitizenship() {
+        const appDateVal = document.getElementById('c_appDate').value;
+        if (!appDateVal) return;
+        const appDate = new Date(appDateVal);
+        
+        // Windows
+        const start5Year = new Date(appDate); start5Year.setFullYear(appDate.getFullYear() - 5);
+        const start1Year = new Date(appDate); start1Year.setFullYear(appDate.getFullYear() - 1);
+
+        const absentDates = new Set();
+        trips.forEach(trip => {
+            let current = new Date(trip.start);
+            current.setDate(current.getDate() + 1);
+            const end = new Date(trip.end);
+            while (current < end) {
+                absentDates.add(current.toISOString().split('T')[0]);
+                current.setDate(current.getDate() + 1);
+            }
+        });
+
+        let totalCount = 0;
+        let recentCount = 0;
+        let iterator = new Date(start5Year);
+        
+        while (iterator < appDate) {
+            const dateStr = iterator.toISOString().split('T')[0];
+            if (absentDates.has(dateStr)) {
+                totalCount++;
+                if (iterator >= start1Year) recentCount++;
+            }
+            iterator.setDate(iterator.getDate() + 1);
+        }
+        updateCitizenshipUI(totalCount, recentCount);
+    }
+
+    function updateCitizenshipUI(total, recent) {
+        const LIMIT_TOTAL = 450;
+        const LIMIT_RECENT = 90;
+
+        const totalEl = document.getElementById('c_totalDays');
+        const recentEl = document.getElementById('c_recentDays');
+        const bar450 = document.getElementById('c_bar450');
+        const bar90 = document.getElementById('c_bar90');
+        const verdict = document.getElementById('c_verdict');
+
+        totalEl.innerText = total;
+        recentEl.innerText = recent;
+
+        // Rule 1: 450 Days
+        if (total > LIMIT_TOTAL) {
+            totalEl.className = "stat-number fail";
+            bar450.style.backgroundColor = "var(--danger)";
+            bar450.style.width = "100%";
+        } else {
+            totalEl.className = "stat-number pass";
+            bar450.style.backgroundColor = "var(--success)";
+            bar450.style.width = (total / LIMIT_TOTAL * 100) + "%";
+        }
+
+        // Rule 2: 90 Days
+        if (recent > LIMIT_RECENT) {
+            recentEl.className = "stat-number fail";
+            bar90.style.backgroundColor = "var(--danger)";
+            bar90.style.width = "100%";
+        } else {
+            recentEl.className = "stat-number pass";
+            bar90.style.backgroundColor = "var(--success)";
+            bar90.style.width = (recent / LIMIT_RECENT * 100) + "%";
+        }
+
+        if (total <= LIMIT_TOTAL && recent <= LIMIT_RECENT) {
+            verdict.innerHTML = "<span class='pass'>✅ You meet the absence requirements for this date.</span>";
+        } else {
+            verdict.innerHTML = "<span class='fail'>❌ You do NOT meet the requirements.</span>";
+        }
+    }
+    // --- BACKUP & RESTORE FUNCTIONS ---
+
+    function exportData() {
+        // 1. Convert trips array to text
+        const dataStr = JSON.stringify(trips, null, 2);
+    
+        // 2. Create a virtual file (Blob)
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+    
+        // 3. Create a temporary link and click it
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = "bno_calculator_backup.json"; // The file name
+        document.body.appendChild(a);
+        a.click();
+    
+        // 4. Clean up
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function importData(inputElement) {
+        const file = inputElement.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+    
+        // When file is read, do this:
+        reader.onload = function(e) {
+            try {
+                const importedTrips = JSON.parse(e.target.result);
+            
+                // Simple validation check
+                if (Array.isArray(importedTrips)) {
+                    if(confirm("⚠️ Warning: This will overwrite your current data with the backup file. Continue?")) {
+                        trips = importedTrips;
+                        saveAndRender(); // Save to local storage and refresh screen
+                        alert("✅ Data restored successfully!");
+                    }
+                } else {
+                    alert("❌ Error: Invalid file format.");
+                }
+            } catch (err) {
+                alert("❌ Error: Could not read file.");
+            }
+        };
+    
+        // Start reading the file
+        reader.readAsText(file);
+    
+        // Reset the input so you can upload the same file again if needed
+        inputElement.value = '';
+    }
+
+    // --- MANUAL CHECK & BREAKDOWN (Settlement) ---
+    function checkManualDate() {
+        const dateInput = document.getElementById('s_manualDateInput').value;
+        if (!dateInput) return alert("Please select a date first.");
+        showBreakdown(dateInput);
+    }
+
+    function showBreakdown(targetDateStr) {
+        const targetDate = new Date(targetDateStr);
+        const windowStart = new Date(targetDate);
+        windowStart.setDate(windowStart.getDate() - 364);
+
+        const panel = document.getElementById('breakdownPanel');
+        const content = document.getElementById('breakdownContent');
+        panel.style.display = 'block';
+
+        let html = `
+            <div class="window-info">
+                <strong>Selected Date:</strong> ${targetDateStr}<br>
+                <strong>Rolling Window:</strong> ${windowStart.toISOString().split('T')[0]} ⮕ ${targetDateStr}<br>
+                <em style="color:#64748b;">(Counting all absences that occurred within this 12-month window)</em>
+            </div>
+            <div style="font-weight:700; margin-bottom:10px;">Contributing Trips:</div>
+        `;
+
+        let totalOverlap = 0;
+        let foundAny = false;
+
+        trips.forEach(trip => {
+            let absStart = new Date(trip.start); absStart.setDate(absStart.getDate() + 1);
+            let absEnd = new Date(trip.end); absEnd.setDate(absEnd.getDate() - 1);
+            if (absStart > absEnd) return; 
+
+            let overlapStart = absStart < windowStart ? windowStart : absStart;
+            let overlapEnd = absEnd > targetDate ? targetDate : absEnd;
+
+            if (overlapStart <= overlapEnd) {
+                foundAny = true;
+                let days = Math.round((overlapEnd - overlapStart) / (1000 * 60 * 60 * 24)) + 1;
+                totalOverlap += days;
+                let tags = "";
+                if (absStart < windowStart) tags += `<span class="tag tag-partial">Start Cut Off</span>`;
+                if (absEnd > targetDate) tags += `<span class="tag tag-partial">End Cut Off</span>`;
+
+                html += `
+                    <div class="calc-row">
+                        <span>${trip.start} to ${trip.end}${tags}</span>
+                        <span><strong>${days}</strong> days</span>
+                    </div>`;
+            }
+        });
+
+        if (!foundAny) html += `<div style="padding:10px; color:#64748b; font-style:italic;">No absences found in this window.</div>`;
+
+        html += `
+            <div class="calc-row calc-total">
+                <span>TOTAL ROLLING ABSENCE</span>
+                <span class="${totalOverlap > 180 ? 'danger' : 'safe'}">${totalOverlap} Days</span>
+            </div>
+        `;
+        content.innerHTML = html;
+        panel.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
